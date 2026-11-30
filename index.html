@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SIGNAL · 驾驶 · 武器 · 室内</title>
+<title>SIGNAL · 银行 · 地铁 · 军事禁区</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -167,6 +167,50 @@
   .speedo.on { opacity: 1; }
   .speedo span { font-size: 9px; letter-spacing: .12em; color: rgba(233,230,223,0.45); margin-left: 5px; }
 
+  .money {
+    position: absolute; left: 50%; top: 112px; transform: translateX(-50%);
+    padding: 5px 14px; border-radius: 999px;
+    background: rgba(10,12,17,0.66); border: 1px solid rgba(242,176,74,0.30);
+    font: 700 14px/1.2 ui-monospace, Consolas, monospace; color: #ffd88a;
+    letter-spacing: .06em;
+  }
+  .money.pop { animation: moneypop .35s ease; }
+  @keyframes moneypop {
+    0% { transform: translateX(-50%) scale(1); }
+    40% { transform: translateX(-50%) scale(1.16); color: #fff3c4; }
+    100% { transform: translateX(-50%) scale(1); }
+  }
+
+  .robbar {
+    position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%);
+    width: 300px; padding: 8px 10px; border-radius: 10px;
+    background: rgba(10,12,17,0.8); border: 1px solid rgba(242,176,74,0.35);
+    opacity: 0; transition: opacity .15s ease;
+  }
+  .robbar.on { opacity: 1; }
+  .robbar .rlabel { font-size: 10px; letter-spacing: .16em; color: #ffd88a; margin-bottom: 6px; }
+  .robbar .rtrack { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.10); overflow: hidden; }
+  .robbar .rfill { height: 100%; width: 0%; background: linear-gradient(90deg, #f2b04a, #ffe6a8); }
+
+  .subway {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 300px; padding: 16px 18px; border-radius: 14px;
+    background: rgba(8,12,18,0.94); border: 1px solid rgba(98,224,240,0.35);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    display: none; pointer-events: auto; z-index: 20;
+  }
+  .subway.on { display: block; }
+  .subway .stitle { font-size: 11px; letter-spacing: .22em; color: #8ff0ff; margin-bottom: 12px; text-align: center; }
+  .subway .slist { display: grid; gap: 8px; }
+  .sbtn {
+    padding: 10px 12px; border-radius: 9px; cursor: pointer;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    color: #e9e6df; font-size: 12px; letter-spacing: .1em; text-align: left;
+    font-family: inherit;
+  }
+  .sbtn:hover { background: rgba(98,224,240,0.16); border-color: rgba(98,224,240,0.5); color: #fff; }
+  .subway .shint { margin-top: 12px; font-size: 9.5px; color: rgba(233,230,223,0.40); text-align: center; }
+
   #boot {
     position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
     background: #07080b; color: #f2b04a;
@@ -198,7 +242,7 @@
 
 <div id="hud">
   <div class="panel brand">
-    <div class="kicker"><span class="dot"></span>STEP 04-05 / 07 · 驾驶 · 武器 · 室内</div>
+    <div class="kicker"><span class="dot"></span>STEP 06 / 07 · 银行 · 地铁 · 禁区</div>
     <h1>SIGNAL<em>信息通缉</em></h1>
     <p>目击 → 证据 → 出警 → 搜索 → 清除</p>
   </div>
@@ -212,7 +256,19 @@
   <div class="panel feed" id="feed"></div>
 
   <canvas id="minimap" width="190" height="190"></canvas>
+  <div class="money" id="money">$0</div>
   <div class="speedo" id="speedo">0<span>KM/H</span></div>
+
+  <div class="robbar" id="robbar">
+    <div class="rlabel">金库破解中</div>
+    <div class="rtrack"><div class="rfill" id="robfill"></div></div>
+  </div>
+
+  <div class="subway" id="subway">
+    <div class="stitle">地铁 · 选择目的地</div>
+    <div class="slist" id="slist"></div>
+    <div class="shint">点击站点 · ESC 取消</div>
+  </div>
 
   <div class="panel debug">
     <div class="row"><span>FPS</span><b id="fps">--</b></div>
@@ -247,7 +303,7 @@
 
   <div class="steps">
     <i>STEP</i>
-    <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span>
+    <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span>
   </div>
 </div>
 
@@ -286,7 +342,7 @@
   //    逻辑坐标 = 屏幕坐标（1:1 俯视），高度只影响「绘制偏移」，不影响玩法数值。
   //    后续 Step 2+ 的枪声半径 300px / 摄像头视锥都用这套坐标，无需换算。
   // ==========================================================================
-  const CITY = { cols: 5, rows: 5, block: 560, road: 170 };
+  const CITY = { cols: 6, rows: 6, block: 560, road: 170 };
   CITY.pitch = CITY.block + CITY.road;              // 730
   CITY.margin = CITY.road * 0.5;                    // 85
   CITY.w = CITY.cols * CITY.pitch + CITY.road;      // 3090
@@ -380,7 +436,8 @@
         };
         if (r === 1 && c === 2) b.kind = 'park';
         else if (r === 3 && c === 0) b.kind = 'lot';
-        else if (r === 4 && c === 4) b.kind = 'park';
+        else if (r === 5 && c === 5) b.kind = 'park';
+        if ((r === 0 && c === 4) || (r === 0 && c === 5)) b.military = true;
         blocks.push(b);
         if (b.kind === 'build') blockBuildings(b, R, buildings);
         else if (b.kind === 'park') blockPark(b, R, trees);
@@ -429,10 +486,45 @@
       }
     }
 
+    // 银行：靠近市中心、够大的两栋楼，挖成金库
+    const bankCands = buildings.filter(b => b.w >= 200 && b.d >= 150 && !b.bank);
+    bankCands.sort((a, b) => {
+      const da = Math.hypot(a.x - CITY.w / 2, a.y - CITY.h / 2);
+      const db = Math.hypot(b.x - CITY.w / 2, b.y - CITY.h / 2);
+      return da - db;
+    });
+    const banks = [];
+    for (let i = 0; i < bankCands.length && banks.length < 2; i++) {
+      const b = bankCands[i];
+      if (banks.some(o => Math.hypot(o.x - b.x, o.y - b.y) < 1400)) continue;
+      b.bank = true;
+      b.door = { x: b.x + b.w / 2, y: b.y + b.d };
+      b.roomIdx = 4;
+      banks.push(b);
+    }
+
+    // 军事禁区：东北角两个街区
+    const military = {
+      x: CITY.margin + 4 * CITY.pitch + CITY.road / 2 - 20,
+      y: CITY.margin + CITY.road / 2 - 20,
+      w: CITY.block * 2 + CITY.road + 40,
+      h: CITY.block + 40
+    };
+    military.gate = { x: military.x + military.w / 2, y: military.y + military.h };
+
+    // 地铁站：四个路口
+    const stations = [
+      { name: '中央站', x: CITY.margin + 2 * CITY.pitch - 108, y: CITY.margin + 2 * CITY.pitch + 108 },
+      { name: '东站', x: CITY.margin + 4 * CITY.pitch - 108, y: CITY.margin + CITY.pitch + 108 },
+      { name: '西站', x: CITY.margin + CITY.pitch - 108, y: CITY.margin + 4 * CITY.pitch + 108 },
+      { name: '南站', x: CITY.margin + 4 * CITY.pitch - 108, y: CITY.margin + 4 * CITY.pitch + 108 }
+    ];
+
     return {
       blocks: blocks, buildings: buildings, trees: trees, cars: cars,
       lamps: lamps, props: props, signals: signals,
-      doors: buildings.filter(b => b.door)
+      doors: buildings.filter(b => b.door),
+      banks: banks, military: military, stations: stations
     };
   }
 
@@ -547,7 +639,7 @@
 
   function streetCars(R, cars) {
     let made = 0, guard = 0;
-    while (made < 14 && guard++ < 600) {
+    while (made < 18 && guard++ < 700) {
       const vertical = R() < 0.5;
       const lane = R() < 0.5 ? -1 : 1;
       let x, y, a;
@@ -581,7 +673,7 @@
       const j = Math.floor(R() * (i + 1));
       const t = corners[i]; corners[i] = corners[j]; corners[j] = t;
     }
-    for (let i = 0; i < 26; i++) lamps.push(corners[i]);
+    for (let i = 0; i < 34; i++) lamps.push(corners[i]);
   }
 
   // 人行道小道具：消防栓 / 垃圾桶 / 花箱 / 长椅
@@ -752,6 +844,41 @@
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1;
     c.beginPath(); c.arc(8, 9, 5.4, 0, Math.PI * 2); c.stroke();
     scene.textures.addCanvas('nade', canvas);
+  }
+
+  function makeMetroTextures(scene) {
+    let canvas = cv(72, 84), c = canvas.getContext('2d');
+    c.fillStyle = '#1a1f27';
+    rrect(c, 10, 26, 52, 50, 6); c.fill();
+    for (let k = 0; k < 5; k++) {
+      c.fillStyle = k % 2 ? '#2b333d' : '#232a33';
+      c.fillRect(14, 32 + k * 9, 44, 6);
+    }
+    c.strokeStyle = '#4a5663'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(8, 26); c.lineTo(8, 76); c.stroke();
+    c.beginPath(); c.moveTo(64, 26); c.lineTo(64, 76); c.stroke();
+    c.fillStyle = 'rgba(120,210,255,0.22)';
+    c.beginPath(); c.ellipse(36, 30, 24, 10, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#0f2027';
+    rrect(c, 14, 2, 44, 20, 4); c.fill();
+    c.strokeStyle = '#4fd0e0'; c.lineWidth = 1.5;
+    rrect(c, 14, 2, 44, 20, 4); c.stroke();
+    c.fillStyle = '#8ff0ff';
+    c.font = 'bold 13px "Segoe UI", sans-serif';
+    c.textAlign = 'center';
+    c.fillText('M', 36, 17);
+    scene.textures.addCanvas('metro', canvas);
+
+    canvas = cv(104, 30); c = canvas.getContext('2d');
+    c.fillStyle = '#101a28';
+    rrect(c, 0, 0, 104, 28, 5); c.fill();
+    c.strokeStyle = 'rgba(242,190,100,0.65)'; c.lineWidth = 1.5;
+    rrect(c, 0, 0, 104, 28, 5); c.stroke();
+    c.fillStyle = '#f2c46a';
+    c.font = 'bold 13px "Segoe UI", sans-serif';
+    c.textAlign = 'center';
+    c.fillText('BANK', 52, 19);
+    scene.textures.addCanvas('bankSign', canvas);
   }
 
   function makeCameraTexture(scene) {
@@ -1289,6 +1416,31 @@
       }
     }
 
+    // 军事禁区地面
+    const mil = scene.city.military;
+    if (mil) {
+      c.fillStyle = 'rgba(30,34,38,0.55)';
+      c.fillRect(mil.x, mil.y, mil.w, mil.h);
+      c.save();
+      c.beginPath();
+      c.rect(mil.x, mil.y, mil.w, mil.h);
+      c.clip();
+      c.strokeStyle = 'rgba(200,60,50,0.10)';
+      c.lineWidth = 22;
+      for (let i = -mil.h; i < mil.w + mil.h; i += 90) {
+        c.beginPath();
+        c.moveTo(mil.x + i, mil.y + mil.h);
+        c.lineTo(mil.x + i + mil.h, mil.y);
+        c.stroke();
+      }
+      c.restore();
+      c.strokeStyle = 'rgba(220,70,60,0.45)';
+      c.lineWidth = 3;
+      c.strokeRect(mil.x + 4, mil.y + 4, mil.w - 8, mil.h - 8);
+      c.fillStyle = 'rgba(220,70,60,0.22)';
+      c.fillRect(mil.gate.x - 72, mil.y + mil.h - 16, 144, 32);
+    }
+
     // 楼体投影（光源在西北）
     for (const b of scene.city.buildings) {
       const ox = b.h * 0.20, oy = b.h * 0.13;
@@ -1619,6 +1771,14 @@
         { x: 700, y: 110, w: 140, h: 320, c: 0x2f3542 },
         { x: 900, y: 160, w: 140, h: 320, c: 0x2f3542 }
       ]
+    },
+    {
+      name: '银行', floor: 0x262a30, wall: 0x121820,
+      furniture: [
+        { x: 80, y: 560, w: 300, h: 120, c: 0x3a4450 },
+        { x: 820, y: 560, w: 300, h: 120, c: 0x3a4450 },
+        { x: 500, y: 620, w: 200, h: 90, c: 0x2e3844 }
+      ]
     }
   ];
 
@@ -1768,7 +1928,9 @@
         { x: 815, y: 2275 },
         { x: 2275, y: 815 },
         { x: 3005, y: 3005 },
-        { x: 3005, y: 815 }
+        { x: 3005, y: 815 },
+        { x: 3735, y: 2275 },
+        { x: 815, y: 3735 }
       ];
       for (const s of spots) this.police.push(new Officer(this, s.x, s.y));
     }
@@ -2467,12 +2629,17 @@
       this.drivingCar = null;
       this.vehicleSpeed = 0;
       this.vehicleAngle = 0;
+      this.money = 0;
+      this.robbing = null;
+      this.subwayFrom = null;
+      this.inMilitary = false;
       this.weaponEls = {};
       document.querySelectorAll('.wslot').forEach((el) => {
         this.weaponEls[el.dataset.w] = el;
       });
       this.createRooms();
       this.initMinimap();
+      this.setMoney();
 
       this.hackDark = this.add.rectangle(0, 0, 10, 10, 0x04070d, 0.62)
         .setOrigin(0).setDepth(8000).setVisible(false);
@@ -2520,6 +2687,21 @@
         this.enterCar(car);
         this.vehicleSpeed = 120;
         this.cameras.main.centerOn(car.x, car.y);
+      }
+      if (qs.has('bank') && this.city.banks.length) {
+        const b = this.city.banks[0];
+        this.player.body.reset(b.door.x, b.door.y + 30);
+        this.enterRoom(b, true);
+        const room = this.rooms[4];
+        if (room && room.vault) {
+          this.player.body.reset(room.vault.x, room.vault.y + 120);
+          this.cameras.main.centerOn(room.x + room.w / 2, room.y + room.h / 2);
+        }
+      }
+      if (qs.has('mil') && this.city.military) {
+        const m = this.city.military;
+        this.player.body.reset(m.gate.x, m.gate.y + 60);
+        this.cameras.main.centerOn(m.gate.x, m.gate.y);
       }
 
       // 调试：?assault=1 直接对着最近的警察出拳，验证袭警链路
@@ -2580,6 +2762,7 @@
       makePropTextures(this);
       makeSignalTextures(this);
       makeDoorTextures(this);
+      makeMetroTextures(this);
     }
 
     spawnBuildings() {
@@ -2647,6 +2830,52 @@
         this.add.image(b.door.x, b.door.y + 9, 'doorMat')
           .setDepth(b.y + b.d + 1);
       }
+
+      for (const b of this.city.banks) {
+        this.add.image(b.door.x, b.door.y - 34, 'bankSign')
+          .setOrigin(0.5, 1).setDepth(b.y + b.d + 3);
+      }
+
+      for (const st of this.city.stations) {
+        this.add.image(st.x, st.y, 'metro').setDepth(st.y);
+      }
+
+      // 军事禁区围栏（可碰撞，中间留大门）
+      const mil = this.city.military;
+      if (mil) {
+        const fg = this.add.graphics().setDepth(2);
+        fg.fillStyle(0x2a3038, 1);
+        fg.fillRect(mil.x, mil.y, mil.w, 9);
+        fg.fillRect(mil.x, mil.y, 9, mil.h);
+        fg.fillRect(mil.x + mil.w - 9, mil.y, 9, mil.h);
+        fg.fillRect(mil.x, mil.y + mil.h - 9, mil.gate.x - 72 - mil.x, 9);
+        fg.fillRect(mil.gate.x + 72, mil.y + mil.h - 9, mil.x + mil.w - (mil.gate.x + 72), 9);
+        fg.fillStyle(0x3d444e, 1);
+        for (let x = mil.x; x <= mil.x + mil.w; x += 58) {
+          fg.fillRect(x - 3, mil.y - 5, 6, 19);
+          fg.fillRect(x - 3, mil.y + mil.h - 14, 6, 19);
+        }
+        for (let y = mil.y; y <= mil.y + mil.h; y += 58) {
+          fg.fillRect(mil.x - 5, y - 3, 19, 6);
+          fg.fillRect(mil.x + mil.w - 14, y - 3, 19, 6);
+        }
+        fg.fillStyle(0xd0453a, 0.85);
+        fg.fillRect(mil.gate.x - 78, mil.y + mil.h - 16, 8, 32);
+        fg.fillRect(mil.gate.x + 70, mil.y + mil.h - 16, 8, 32);
+
+        const addWall = (cx, cy, ww, hh) => {
+          const r = this.add.rectangle(cx, cy, ww, hh, 0, 0).setVisible(false);
+          this.physics.add.existing(r, true);
+          this.solids.push(r);
+        };
+        addWall(mil.x + mil.w / 2, mil.y + 4, mil.w, 14);
+        addWall(mil.x + 4, mil.y + mil.h / 2, 14, mil.h);
+        addWall(mil.x + mil.w - 4, mil.y + mil.h / 2, 14, mil.h);
+        const segA = mil.gate.x - 72 - mil.x;
+        addWall(mil.x + segA / 2, mil.y + mil.h - 4, segA, 14);
+        const segB = mil.x + mil.w - (mil.gate.x + 72);
+        addWall(mil.gate.x + 72 + segB / 2, mil.y + mil.h - 4, segB, 14);
+      }
     }
 
     spawnPlayer() {
@@ -2701,10 +2930,12 @@
 
       this.input.on('pointerdown', (pointer) => {
         if (pointer.button !== 0) return;
-        if (this.inside || this.transitioning) return;
+        if (this.inside || this.transitioning || this.subwayFrom) return;
         if (this.hackMode) this.tryHack();
         else this.useWeapon();
       });
+
+      kb.on('keydown-ESC', () => this.closeSubway());
 
       this.input.on('wheel', (pointer, over, dx, dy) => {
         const cam = this.cameras.main;
@@ -3039,14 +3270,36 @@
       g.lineStyle(2, 0xffffff, 0.05);
       g.strokeRect(x + t, y + t, w - t * 2, h - t * 2);
       // 地毯
-      g.fillStyle(0x000000, 0.16).fillRect(x + 340, y + 220, 520, 380);
-      g.fillStyle(st.rug || 0x3a3038, 0.55).fillRect(x + 352, y + 232, 496, 356);
-      g.strokeStyle = 'rgba(255,255,255,0.07)';
-      g.lineWidth = 2;
-      g.strokeRect(x + 352, y + 232, 496, 356);
+      if (idx !== 4) {
+        g.fillStyle(0x000000, 0.16).fillRect(x + 340, y + 220, 520, 380);
+        g.fillStyle(st.rug || 0x3a3038, 0.55).fillRect(x + 352, y + 232, 496, 356);
+        g.strokeStyle = 'rgba(255,255,255,0.07)';
+        g.lineWidth = 2;
+        g.strokeRect(x + 352, y + 232, 496, 356);
+      }
       // 出口地垫
       g.fillStyle(0xffcf8a, 0.16);
       g.fillRect(x + w / 2 - 70, y + h - t - 46, 140, 46);
+
+      let vault = null;
+      if (idx === 4) {
+        const vx = x + w / 2, vy = y + 190;
+        const vg = this.add.graphics().setDepth(y + 300);
+        vg.fillStyle(0x0d1116, 1).fillRect(vx - 160, vy - 105, 320, 210);
+        vg.fillStyle(0x232a33, 1).fillRect(vx - 140, vy - 85, 280, 170);
+        vg.lineStyle(6, 0x3c4652, 1).strokeRect(vx - 140, vy - 85, 280, 170);
+        vg.fillStyle(0x55606e, 1).fillCircle(vx, vy, 46);
+        vg.fillStyle(0x2a313a, 1).fillCircle(vx, vy, 28);
+        vg.lineStyle(4, 0x8894a4, 0.8);
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          vg.beginPath();
+          vg.moveTo(vx + Math.cos(a) * 28, vy + Math.sin(a) * 28);
+          vg.lineTo(vx + Math.cos(a) * 46, vy + Math.sin(a) * 46);
+          vg.strokePath();
+        }
+        vault = { x: vx, y: vy };
+      }
 
       for (const f of st.furniture) {
         const fg = this.add.graphics().setDepth(y + f.y + f.h);
@@ -3077,7 +3330,7 @@
         this.roomWalls.push(body);
       }
 
-      return { idx: idx, x: x, y: y, w: w, h: h, name: st.name };
+      return { idx: idx, x: x, y: y, w: w, h: h, name: st.name, vault: vault };
     }
 
     nearestDoor() {
@@ -3153,11 +3406,19 @@
       if (!el) return;
       let text = '';
       if (this.vehicle) text = '驾驶中 · 按 <b>E</b> 下车';
-      else if (this.inside) text = '室内 · 按 <b>E</b> 离开';
-      else {
+      else if (this.inside) {
+        const room = this.inside.room;
+        if (room.vault && Math.hypot(this.player.x - room.vault.x, this.player.y - room.vault.y) < 150) {
+          text = this.robbing ? '按 <b>E</b> 取消破解' : '按 <b>E</b> 破解金库（9 秒）';
+        } else {
+          text = '室内 · 按 <b>E</b> 离开';
+        }
+      } else {
+        const st = this.nearestStation();
         const b = this.nearestDoor();
         const c = this.nearestCar();
-        if (b) text = '按 <b>E</b> 进入建筑';
+        if (st) text = '按 <b>E</b> 乘坐地铁 · ' + st.name;
+        else if (b) text = '按 <b>E</b> 进入建筑';
         else if (c) text = '按 <b>E</b> 上车';
       }
       if (text !== this._promptText) {
@@ -3248,6 +3509,7 @@
       }
       p.body.reset(ex, ey);
       this.cameras.main.startFollow(p, true, 0.14, 0.14);
+      this.cameras.main.setFollowOffset(0, 0);
       this.cameras.main.setZoom(this.prevZoom || 1.15);
       const el = document.getElementById('speedo');
       if (el) el.classList.remove('on');
@@ -3257,23 +3519,38 @@
     updateDriving(dt) {
       const k = this.keys;
       const v = this.vehicle;
+      const hb = k.SHIFT.isDown;            // 手刹
       const thr = (k.W.isDown || k.up.isDown) ? 1 : ((k.S.isDown || k.down.isDown) ? -1 : 0);
       const steer = (k.A.isDown || k.left.isDown ? -1 : 0) + (k.D.isDown || k.right.isDown ? 1 : 0);
+      const sp = Math.abs(this.vehicleSpeed);
 
-      if (thr > 0) this.vehicleSpeed += 380 * dt;
-      else if (thr < 0) this.vehicleSpeed -= 420 * dt;
-      else this.vehicleSpeed *= Math.max(0, 1 - 1.35 * dt);
-      this.vehicleSpeed = Phaser.Math.Clamp(this.vehicleSpeed, -150, 430);
+      if (thr > 0) {
+        this.vehicleSpeed += (430 - Math.min(250, sp * 0.55)) * dt;
+      } else if (thr < 0) {
+        this.vehicleSpeed -= 470 * dt;
+      } else {
+        this.vehicleSpeed *= Math.max(0, 1 - 1.25 * dt);
+      }
+      if (hb) this.vehicleSpeed *= Math.max(0, 1 - 2.6 * dt);
+      this.vehicleSpeed = Phaser.Math.Clamp(this.vehicleSpeed, -160, 460);
 
-      if (Math.abs(this.vehicleSpeed) > 8) {
-        this.vehicleAngle += steer * 2.5 * dt * Math.sign(this.vehicleSpeed) *
-          Math.min(1, Math.abs(this.vehicleSpeed) / 150);
+      if (Math.abs(this.vehicleSpeed) > 6) {
+        const grip = hb ? 1.6 : 1;
+        this.vehicleAngle += steer * 2.35 * grip * dt * Math.sign(this.vehicleSpeed) *
+          Math.min(1, Math.abs(this.vehicleSpeed) / (hb ? 90 : 150));
       }
       v.setVelocity(Math.cos(this.vehicleAngle) * this.vehicleSpeed, Math.sin(this.vehicleAngle) * this.vehicleSpeed);
       v.setRotation(this.vehicleAngle);
       v.setDepth(v.y);
       this.player.setPosition(v.x, v.y);
       this.playerShadow.setPosition(v.x, v.y).setDepth(v.y - 1);
+
+      // 镜头前瞻：把视野往行驶方向推
+      const ahead = 0.16;
+      this.cameras.main.setFollowOffset(
+        Math.cos(this.vehicleAngle) * this.vehicleSpeed * ahead,
+        Math.sin(this.vehicleAngle) * this.vehicleSpeed * ahead
+      );
 
       const speed = Math.abs(this.vehicleSpeed);
       if (speed > 70) {
@@ -3360,6 +3637,136 @@
       c.beginPath();
       c.arc(px * s, py * s, 6.5, 0, Math.PI * 2);
       c.stroke();
+    }
+
+    // ---------- 金钱 / 银行 ----------
+    setMoney() {
+      const el = document.getElementById('money');
+      if (!el) return;
+      el.textContent = '$' + this.money.toLocaleString('en-US');
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+    }
+
+    startRobbery() {
+      const room = this.inside && this.inside.room;
+      if (!room || !room.vault) return;
+      if (this.robbing) {
+        this.robbing = null;
+        this.toast('已取消破解');
+        return;
+      }
+      const b = this.inside.door;
+      if (b.lootedAt && this.sim.now - b.lootedAt < 90) {
+        this.toast('这家银行刚被抢过');
+        return;
+      }
+      this.robbing = { t: 0, dur: 9, vx: room.vault.x, vy: room.vault.y, bank: b };
+      this.sim.commitCrime(b.door.x, b.door.y + 26, { noise: 520 });
+      this.sim.addEvidence({ x: b.door.x, y: b.door.y + 26, source: 'police', delay: 0 });
+      this.sim.addEvidence({ x: b.door.x, y: b.door.y + 26, source: 'police', delay: 0 });
+      this.sim.reinforce(b.door.x, b.door.y, 2);
+      this.cameras.main.shake(220, 0.004);
+      this.toast('警报已响 · 坚持破解 9 秒');
+    }
+
+    updateRobbery(dt) {
+      const bar = document.getElementById('robbar');
+      const fill = document.getElementById('robfill');
+      if (!this.robbing) {
+        if (bar) bar.classList.remove('on');
+        return;
+      }
+      const r = this.robbing;
+      if (Math.hypot(this.player.x - r.vx, this.player.y - r.vy) > 150) {
+        this.robbing = null;
+        if (bar) bar.classList.remove('on');
+        this.toast('离开金库，破解中断');
+        return;
+      }
+      r.t += dt;
+      if (bar) bar.classList.add('on');
+      if (fill) fill.style.width = Math.min(100, (r.t / r.dur) * 100).toFixed(1) + '%';
+      if (r.t >= r.dur) {
+        const gain = 1800 + Math.floor(Math.random() * 1400);
+        this.money += gain;
+        this.setMoney();
+        r.bank.lootedAt = this.sim.now;
+        this.robbing = null;
+        if (bar) bar.classList.remove('on');
+        this.sim.pulse(r.vx, r.vy, 0xffd35c);
+        this.toast('金库到手 +$' + gain);
+        this.cameras.main.shake(180, 0.003);
+      }
+    }
+
+    // ---------- 地铁 ----------
+    nearestStation() {
+      const p = this.player;
+      let best = null, bd = 86;
+      for (const st of this.city.stations) {
+        const d = Math.hypot(st.x - p.x, st.y - p.y);
+        if (d < bd) { bd = d; best = st; }
+      }
+      return best;
+    }
+
+    openSubway(from) {
+      this.subwayFrom = from;
+      const list = document.getElementById('slist');
+      const panel = document.getElementById('subway');
+      if (!list || !panel) return;
+      list.innerHTML = '';
+      for (const s of this.city.stations) {
+        if (s === from) continue;
+        const btn = document.createElement('button');
+        btn.className = 'sbtn';
+        btn.textContent = s.name;
+        btn.onclick = () => this.rideSubway(s);
+        list.appendChild(btn);
+      }
+      panel.classList.add('on');
+    }
+
+    closeSubway() {
+      this.subwayFrom = null;
+      const panel = document.getElementById('subway');
+      if (panel) panel.classList.remove('on');
+    }
+
+    rideSubway(target) {
+      this.closeSubway();
+      if (this.transitioning) return;
+      this.transitioning = true;
+      const cam = this.cameras.main;
+      cam.fadeOut(260, 0, 0, 0);
+      cam.once('camerafadeoutcomplete', () => {
+        this.player.body.reset(target.x, target.y + 46);
+        this.sim.pulse(target.x, target.y, 0x62e0f0);
+        cam.fadeIn(320, 0, 0, 0);
+        this.transitioning = false;
+        this.toast('已到达 ' + target.name);
+      });
+    }
+
+    // ---------- 军事禁区 ----------
+    checkMilitary() {
+      const mil = this.city.military;
+      if (!mil) return;
+      const p = this.player;
+      const inside = p.x > mil.x && p.x < mil.x + mil.w && p.y > mil.y && p.y < mil.y + mil.h;
+      if (inside && !this.inMilitary) {
+        this.inMilitary = true;
+        this.toast('军事禁区 · 警报触发');
+        this.cameras.main.flash(180, 120, 20, 20);
+        this.sim.pulse(p.x, p.y, 0xff5c5c);
+        this.sim.addEvidence({ x: p.x, y: p.y, source: 'police', delay: 0 });
+        this.sim.addEvidence({ x: p.x, y: p.y, source: 'police', delay: 0 });
+        this.sim.reinforce(p.x, p.y, 3);
+      } else if (!inside && this.inMilitary) {
+        this.inMilitary = false;
+      }
     }
 
     slashFx() {
@@ -3454,17 +3861,26 @@
       if (Phaser.Input.Keyboard.JustDown(k.FOUR)) this.setWeapon(4);
 
       if (Phaser.Input.Keyboard.JustDown(k.E)) {
-        if (this.vehicle) this.exitCar();
-        else if (this.inside) this.exitRoom();
-        else {
-          const door = this.nearestDoor();
-          const car = this.nearestCar();
-          if (car && (!door || Math.hypot(car.x - p.x, car.y - p.y) < Math.hypot(door.door.x - p.x, door.door.y - p.y))) {
-            this.enterCar(car);
-          } else if (door) {
-            this.enterRoom(door);
-          } else if (car) {
-            this.enterCar(car);
+        if (this.subwayFrom) this.closeSubway();
+        else if (this.vehicle) this.exitCar();
+        else if (this.inside) {
+          const room = this.inside.room;
+          if (room.vault && Math.hypot(p.x - room.vault.x, p.y - room.vault.y) < 150) this.startRobbery();
+          else this.exitRoom();
+        } else {
+          const station = this.nearestStation();
+          if (station) {
+            this.openSubway(station);
+          } else {
+            const door = this.nearestDoor();
+            const car = this.nearestCar();
+            if (car && (!door || Math.hypot(car.x - p.x, car.y - p.y) < Math.hypot(door.door.x - p.x, door.door.y - p.y))) {
+              this.enterCar(car);
+            } else if (door) {
+              this.enterRoom(door);
+            } else if (car) {
+              this.enterCar(car);
+            }
           }
         }
       }
@@ -3523,6 +3939,8 @@
       for (let i = 0; i < this.warp; i++) this.sim.update(1 / 60);
       if (!this.freezeSim) this.sim.update(dt);
       this.updateGrenades(dt);
+      this.updateRobbery(dt);
+      this.checkMilitary();
       this.updatePrompt();
       this.drawMinimap(dt);
       if (this.hackMode) this.updateHack();
