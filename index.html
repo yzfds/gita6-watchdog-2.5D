@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SIGNAL · Step 3 黑客视觉</title>
+<title>SIGNAL · 武器 · 室内 · 大世界</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -112,7 +112,7 @@
   #alertFlash.on { opacity: 1; transition: opacity .06s ease; }
 
   .hackbar {
-    position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%);
     padding: 8px 16px; border-radius: 999px;
     background: rgba(6,18,24,0.72); border: 1px solid rgba(98,224,240,0.35);
     color: #8ff0ff; font-size: 11px; letter-spacing: .12em; white-space: nowrap;
@@ -121,6 +121,34 @@
   }
   .hackbar.on { opacity: 1; }
   .hackbar b { color: #fff; font-weight: 600; }
+
+  .weapons {
+    position: absolute; right: 20px; bottom: 20px;
+    display: flex; gap: 6px; padding: 7px 8px; border-radius: 12px;
+    background: rgba(10,12,17,0.62); border: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+  }
+  .wslot {
+    display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 8px;
+    font-size: 10.5px; color: rgba(233,230,223,0.52); border: 1px solid transparent;
+    transition: all .15s ease;
+  }
+  .wslot i {
+    font-style: normal; font-weight: 600; font-size: 9.5px; padding: 1px 5px;
+    border-radius: 4px; background: rgba(255,255,255,0.08); color: rgba(233,230,223,0.7);
+  }
+  .wslot.on { color: #fff; border-color: rgba(242,176,74,0.55); background: rgba(242,176,74,0.12); }
+  .wslot.on i { background: #f2b04a; color: #1a1206; }
+
+  .prompt {
+    position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%);
+    padding: 8px 16px; border-radius: 999px;
+    background: rgba(10,12,17,0.78); border: 1px solid rgba(255,255,255,0.18);
+    color: #f6f2e7; font-size: 11.5px; letter-spacing: .04em; white-space: nowrap;
+    opacity: 0; transition: opacity .15s ease;
+  }
+  .prompt.on { opacity: 1; }
+  .prompt b { color: #f2b04a; font-weight: 700; }
 
   #boot {
     position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
@@ -153,7 +181,7 @@
 
 <div id="hud">
   <div class="panel brand">
-    <div class="kicker"><span class="dot"></span>STEP 03 / 07 · 黑客视觉</div>
+    <div class="kicker"><span class="dot"></span>STEP 04-05 / 07 · 武器 · 室内 · 扩充地图</div>
     <h1>SIGNAL<em>信息通缉</em></h1>
     <p>目击 → 证据 → 出警 → 搜索 → 清除</p>
   </div>
@@ -179,6 +207,8 @@
     <div class="row"><kbd>SHIFT</kbd><span>疾跑</span></div>
     <div class="row"><kbd>左键</kbd><span>近战 · 制造证据</span></div>
     <div class="row"><kbd>空格</kbd><span>黑客视觉</span></div>
+    <div class="row"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><span>武器</span></div>
+    <div class="row"><kbd>E</kbd><span>进入 / 离开建筑</span></div>
     <div class="row"><kbd>F</kbd><span>信息层（视锥 / 证据）</span></div>
     <div class="row"><kbd>滚轮</kbd><span>缩放镜头</span></div>
     <div class="row"><kbd>R</kbd><span>回到出生点</span></div>
@@ -186,9 +216,18 @@
 
   <div id="alertFlash"></div>
 
+  <div class="weapons" id="weapons">
+    <div class="wslot on" data-w="1"><i>1</i>近战</div>
+    <div class="wslot" data-w="2"><i>2</i>手枪</div>
+    <div class="wslot" data-w="3"><i>3</i>消音</div>
+    <div class="wslot" data-w="4"><i>4</i>爆炸物</div>
+  </div>
+
+  <div class="prompt" id="prompt"></div>
+
   <div class="steps">
     <i>STEP</i>
-    <span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span>
+    <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span>
   </div>
 </div>
 
@@ -227,7 +266,7 @@
   //    逻辑坐标 = 屏幕坐标（1:1 俯视），高度只影响「绘制偏移」，不影响玩法数值。
   //    后续 Step 2+ 的枪声半径 300px / 摄像头视锥都用这套坐标，无需换算。
   // ==========================================================================
-  const CITY = { cols: 4, rows: 4, block: 560, road: 170 };
+  const CITY = { cols: 5, rows: 5, block: 560, road: 170 };
   CITY.pitch = CITY.block + CITY.road;              // 730
   CITY.margin = CITY.road * 0.5;                    // 85
   CITY.w = CITY.cols * CITY.pitch + CITY.road;      // 3090
@@ -321,6 +360,7 @@
         };
         if (r === 1 && c === 2) b.kind = 'park';
         else if (r === 3 && c === 0) b.kind = 'lot';
+        else if (r === 4 && c === 4) b.kind = 'park';
         blocks.push(b);
         if (b.kind === 'build') blockBuildings(b, R, buildings);
         else if (b.kind === 'park') blockPark(b, R, trees);
@@ -346,9 +386,33 @@
       }
     }
 
+    // 可进入建筑：约 1/6，保证出生点 360px 内至少有一扇门
+    let doorCount = 0;
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      if (b.w < 150 || b.d < 140) continue;
+      if (i % 6 !== 2) continue;
+      b.door = { x: b.x + b.w / 2, y: b.y + b.d };
+      b.roomIdx = doorCount % 4;
+      doorCount++;
+    }
+    if (!buildings.some(b => b.door && Math.hypot(b.door.x - SPAWN.x, b.door.y - SPAWN.y) < 360)) {
+      let best = null, bd = Infinity;
+      for (const b of buildings) {
+        if (b.door || b.w < 150 || b.d < 140) continue;
+        const d = Math.hypot(b.x + b.w / 2 - SPAWN.x, b.y + b.d - SPAWN.y);
+        if (d < bd) { bd = d; best = b; }
+      }
+      if (best) {
+        best.door = { x: best.x + best.w / 2, y: best.y + best.d };
+        best.roomIdx = doorCount % 4;
+      }
+    }
+
     return {
       blocks: blocks, buildings: buildings, trees: trees, cars: cars,
-      lamps: lamps, props: props, signals: signals
+      lamps: lamps, props: props, signals: signals,
+      doors: buildings.filter(b => b.door)
     };
   }
 
@@ -463,7 +527,7 @@
 
   function streetCars(R, cars) {
     let made = 0, guard = 0;
-    while (made < 9 && guard++ < 400) {
+    while (made < 14 && guard++ < 600) {
       const vertical = R() < 0.5;
       const lane = R() < 0.5 ? -1 : 1;
       let x, y, a;
@@ -497,7 +561,7 @@
       const j = Math.floor(R() * (i + 1));
       const t = corners[i]; corners[i] = corners[j]; corners[j] = t;
     }
-    for (let i = 0; i < 16; i++) lamps.push(corners[i]);
+    for (let i = 0; i < 26; i++) lamps.push(corners[i]);
   }
 
   // 人行道小道具：消防栓 / 垃圾桶 / 花箱 / 长椅
@@ -628,6 +692,43 @@
       }
       scene.textures.addCanvas('signal_' + st, canvas);
     }
+  }
+
+  function makeDoorTextures(scene) {
+    // 门洞 + 暖光 + 雨棚
+    let canvas = cv(36, 50), c = canvas.getContext('2d');
+    c.fillStyle = '#0b0e13';
+    rrect(c, 6, 21, 24, 26, 3); c.fill();
+    const g = c.createLinearGradient(0, 21, 0, 47);
+    g.addColorStop(0, 'rgba(255,196,120,0.60)');
+    g.addColorStop(1, 'rgba(255,196,120,0.08)');
+    c.fillStyle = g; c.fillRect(8, 23, 20, 22);
+    c.strokeStyle = '#2b3038'; c.lineWidth = 2;
+    rrect(c, 6, 21, 24, 26, 3); c.stroke();
+    c.fillStyle = '#8c4a3a'; c.fillRect(2, 15, 32, 7);
+    c.fillStyle = '#a85a45'; c.fillRect(2, 15, 32, 3);
+    c.fillStyle = 'rgba(220,220,210,0.22)'; c.fillRect(3, 47, 30, 2);
+    scene.textures.addCanvas('door', canvas);
+
+    // 门口地垫
+    canvas = cv(48, 16); c = canvas.getContext('2d');
+    c.fillStyle = 'rgba(120,60,50,0.55)';
+    rrect(c, 0, 0, 48, 14, 3); c.fill();
+    c.strokeStyle = 'rgba(255,200,150,0.30)'; c.lineWidth = 1;
+    rrect(c, 2, 2, 44, 10, 2); c.stroke();
+    scene.textures.addCanvas('doorMat', canvas);
+
+    // 手雷
+    canvas = cv(16, 16); c = canvas.getContext('2d');
+    c.fillStyle = '#3a5a3a';
+    c.beginPath(); c.arc(8, 9, 5.4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#5c7f56';
+    c.beginPath(); c.arc(7, 8, 3.6, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ff6a4a';
+    c.beginPath(); c.arc(8, 5, 1.6, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1;
+    c.beginPath(); c.arc(8, 9, 5.4, 0, Math.PI * 2); c.stroke();
+    scene.textures.addCanvas('nade', canvas);
   }
 
   function makeCameraTexture(scene) {
@@ -1450,6 +1551,54 @@
   const SRC_NAME = { camera: '摄像头', ped: '路人', police: '警察' };
   const TAU = Math.PI * 2;
 
+  const WEAPONS = {
+    1: { name: '近战', cd: 0.42 },
+    2: { name: '手枪', cd: 0.34 },
+    3: { name: '消音手枪', cd: 0.5 },
+    4: { name: '爆炸物', cd: 2.0 }
+  };
+
+  const ROOM_STYLES = [
+    {
+      name: '便利店', floor: 0x2b2723, wall: 0x151a20,
+      furniture: [
+        { x: 80, y: 90, w: 560, h: 50, c: 0x4a3a2c },
+        { x: 80, y: 180, w: 560, h: 50, c: 0x4a3a2c },
+        { x: 760, y: 420, w: 320, h: 100, c: 0x5a4a38 },
+        { x: 860, y: 560, w: 80, h: 80, c: 0x3c4a52 },
+        { x: 90, y: 640, w: 130, h: 90, c: 0x4a3a2c }
+      ]
+    },
+    {
+      name: '公寓', floor: 0x2a2622, wall: 0x14171d,
+      furniture: [
+        { x: 80, y: 90, w: 280, h: 190, c: 0x3d4a5c },
+        { x: 620, y: 90, w: 200, h: 80, c: 0x4a3a2c },
+        { x: 900, y: 280, w: 200, h: 280, c: 0x33424f },
+        { x: 420, y: 470, w: 240, h: 140, c: 0x3a2d25 }
+      ]
+    },
+    {
+      name: '仓库', floor: 0x24282a, wall: 0x121820,
+      furniture: [
+        { x: 110, y: 120, w: 170, h: 170, c: 0x4a4030 },
+        { x: 320, y: 150, w: 170, h: 140, c: 0x463c2c },
+        { x: 820, y: 130, w: 240, h: 170, c: 0x3e4534 },
+        { x: 740, y: 490, w: 300, h: 130, c: 0x414a34 },
+        { x: 150, y: 540, w: 210, h: 170, c: 0x4a4030 }
+      ]
+    },
+    {
+      name: '办公室', floor: 0x26262b, wall: 0x13161c,
+      furniture: [
+        { x: 100, y: 110, w: 300, h: 120, c: 0x3b4050 },
+        { x: 100, y: 300, w: 300, h: 120, c: 0x3b4050 },
+        { x: 700, y: 110, w: 140, h: 320, c: 0x2f3542 },
+        { x: 900, y: 160, w: 140, h: 320, c: 0x2f3542 }
+      ]
+    }
+  ];
+
   class Sim {
     constructor(scene) {
       this.scene = scene;
@@ -1594,7 +1743,9 @@
         { x: 2275, y: 1545 },
         { x: 1545, y: 815 },
         { x: 815, y: 2275 },
-        { x: 2275, y: 815 }
+        { x: 2275, y: 815 },
+        { x: 3005, y: 3005 },
+        { x: 3005, y: 815 }
       ];
       for (const s of spots) this.police.push(new Officer(this, s.x, s.y));
     }
@@ -1849,6 +2000,25 @@
       this.dispatch();
       this.drawEvidence(dt);
       this.updateHud(dt);
+    }
+
+    // 巡逻警力增援（爆炸后调用）
+    reinforce(x, y, n) {
+      for (let i = 0; i < n; i++) {
+        if (this.police.length >= 10) break;
+        const spots = [];
+        for (let a = 0; a <= CITY.cols; a++) {
+          for (let b = 0; b <= CITY.rows; b++) {
+            const px = CITY.margin + a * CITY.pitch;
+            const py = CITY.margin + b * CITY.pitch;
+            if (Math.hypot(px - x, py - y) > 520) spots.push({ x: px, y: py });
+          }
+        }
+        if (!spots.length) continue;
+        const s = spots[Math.floor(this.rng() * spots.length)];
+        this.police.push(new Officer(this, s.x, s.y));
+        this.pulse(s.x, s.y, 0xff6f6f);
+      }
     }
 
     // ---------- 黑客操作 ----------
@@ -2258,6 +2428,17 @@
       this.hackMode = false;
       this.hackCd = 0;
       this.hackHover = null;
+      this.weapon = 1;
+      this.weaponCd = 0;
+      this.grenades = [];
+      this.inside = null;
+      this.transitioning = false;
+      this.prevZoom = 1.15;
+      this.weaponEls = {};
+      document.querySelectorAll('.wslot').forEach((el) => {
+        this.weaponEls[el.dataset.w] = el;
+      });
+      this.createRooms();
 
       this.hackDark = this.add.rectangle(0, 0, 10, 10, 0x04070d, 0.62)
         .setOrigin(0).setDepth(8000).setVisible(false);
@@ -2282,6 +2463,19 @@
       }
 
       if (qs.has('hack')) this.toggleHack();
+
+      // 调试：?gun=1 开一枪验证枪声证据；?inside=1 直接进室内
+      if (qs.has('gun')) {
+        this.time.delayedCall(700, () => { this.weapon = 2; this.shoot(false); });
+      }
+      if (qs.has('nade')) {
+        this.time.delayedCall(700, () => { this.weapon = 4; this.explode(this.player.x + 90, this.player.y + 40); });
+      }
+      if (qs.has('inside') && this.city.doors.length) {
+        const b = this.city.doors[0];
+        this.player.body.reset(b.door.x, b.door.y + 30);
+        this.enterRoom(b, true);
+      }
 
       // 调试：?assault=1 直接对着最近的警察出拳，验证袭警链路
       if (qs.has('assault') && this.sim.police.length) {
@@ -2338,6 +2532,7 @@
       makeLampTextures(this);
       makePropTextures(this);
       makeSignalTextures(this);
+      makeDoorTextures(this);
     }
 
     spawnBuildings() {
@@ -2397,6 +2592,13 @@
       for (const s of this.city.signals) {
         s.sprite = this.add.image(s.x, s.y, 'signal_' + s.state).setDepth(s.y);
       }
+
+      for (const b of this.city.doors) {
+        this.add.image(b.door.x, b.door.y, 'door')
+          .setOrigin(0.5, 1).setDepth(b.y + b.d + 2);
+        this.add.image(b.door.x, b.door.y + 9, 'doorMat')
+          .setDepth(b.y + b.d + 1);
+      }
     }
 
     spawnPlayer() {
@@ -2440,7 +2642,9 @@
         up: kb.addKey('UP'), down: kb.addKey('DOWN'),
         left: kb.addKey('LEFT'), right: kb.addKey('RIGHT'),
         W: kb.addKey('W'), A: kb.addKey('A'), S: kb.addKey('S'), D: kb.addKey('D'),
-        SHIFT: kb.addKey('SHIFT'), R: kb.addKey('R'), F: kb.addKey('F'), SPACE: kb.addKey('SPACE')
+        SHIFT: kb.addKey('SHIFT'), R: kb.addKey('R'), F: kb.addKey('F'), SPACE: kb.addKey('SPACE'),
+        E: kb.addKey('E'), ONE: kb.addKey('ONE'), TWO: kb.addKey('TWO'),
+        THREE: kb.addKey('THREE'), FOUR: kb.addKey('FOUR')
       };
 
       // 防止方向键 / 空格滚动页面
@@ -2448,8 +2652,9 @@
 
       this.input.on('pointerdown', (pointer) => {
         if (pointer.button !== 0) return;
+        if (this.inside || this.transitioning) return;
         if (this.hackMode) this.tryHack();
-        else this.tryMelee();
+        else this.useWeapon();
       });
 
       this.input.on('wheel', (pointer, over, dx, dy) => {
@@ -2607,6 +2812,309 @@
       this._alertT = setTimeout(function () { el.classList.remove('on'); }, 140);
     }
 
+    // ---------- 武器 ----------
+    setWeapon(n) {
+      if (!WEAPONS[n]) return;
+      this.weapon = n;
+      for (const k in this.weaponEls) {
+        this.weaponEls[k].classList.toggle('on', +k === n);
+      }
+    }
+
+    useWeapon() {
+      if (this.weaponCd > 0 || this.inside) return;
+      if (this.weapon === 1) { this.tryMelee(); return; }
+      if (this.weapon === 2) { this.shoot(false); return; }
+      if (this.weapon === 3) { this.shoot(true); return; }
+      if (this.weapon === 4) { this.throwGrenade(); return; }
+    }
+
+    shoot(suppressed) {
+      this.weaponCd = WEAPONS[this.weapon].cd;
+      const p = this.player;
+      const ptr = this.input.activePointer;
+      const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
+      const ang = Math.atan2(wp.y - p.y, wp.x - p.x);
+      this.facing = ang;
+
+      const range = 620;
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      let wallT = range;
+      for (let d = 14; d <= range; d += 9) {
+        if (this.sim.nav.solidAt(p.x + dx * d, p.y + dy * d)) { wallT = d; break; }
+      }
+
+      let hit = null, hd = Infinity;
+      const test = (o) => {
+        const ox = o.x - p.x, oy = o.y - p.y;
+        const t = ox * dx + oy * dy;
+        if (t <= 0 || t > wallT) return;
+        const perp = Math.abs(ox * dy - oy * dx);
+        if (perp > 24) return;
+        if (t < hd) { hd = t; hit = o; }
+      };
+      for (const ped of this.sim.peds) if (ped.state !== 'down') test(ped);
+      for (const cop of this.sim.police) if (cop.state !== 'down') test(cop);
+
+      const end = hit ? hd : wallT;
+      const ex = p.x + dx * end, ey = p.y + dy * end;
+      this.muzzleFx(p.x, p.y, ang, suppressed);
+      this.tracerFx(p.x + dx * 22, p.y + dy * 22, ex, ey, suppressed);
+
+      if (hit) {
+        if (hit.knockDown) hit.knockDown(15);
+        else hit.knockOut();
+      }
+      // 枪声本身就是证据：不管打没打中，都会惊动周围的人
+      this.sim.commitCrime(p.x, p.y, { noise: suppressed ? 90 : 330 });
+      this.cameras.main.shake(suppressed ? 50 : 100, suppressed ? 0.0012 : 0.0028);
+    }
+
+    muzzleFx(x, y, ang, suppressed) {
+      const g = this.add.graphics().setDepth(y + 3);
+      g.fillStyle(suppressed ? 0xbfe8ff : 0xffd27a, 0.92);
+      g.fillCircle(x + Math.cos(ang) * 26, y + Math.sin(ang) * 26, suppressed ? 3 : 6);
+      if (!suppressed) {
+        g.fillStyle(0xfff2cc, 0.5);
+        g.fillCircle(x + Math.cos(ang) * 30, y + Math.sin(ang) * 30, 11);
+      }
+      this.tweens.add({ targets: g, alpha: 0, duration: 80, onComplete: function () { g.destroy(); } });
+    }
+
+    tracerFx(x1, y1, x2, y2, suppressed) {
+      const g = this.add.graphics().setDepth(4200);
+      g.lineStyle(1.6, suppressed ? 0x9fd8ff : 0xffe6b0, 0.9);
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      g.strokePath();
+      g.fillStyle(0xfff2cc, 1);
+      g.fillCircle(x2, y2, 2.6);
+      this.tweens.add({ targets: g, alpha: 0, duration: 120, onComplete: function () { g.destroy(); } });
+    }
+
+    throwGrenade() {
+      this.weaponCd = WEAPONS[4].cd;
+      const p = this.player;
+      const wp = this.cameras.main.getWorldPoint(this.input.activePointer.x, this.input.activePointer.y);
+      let dx = wp.x - p.x, dy = wp.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const maxR = 430;
+      if (d > maxR) {
+        dx = (dx / d) * maxR;
+        dy = (dy / d) * maxR;
+      }
+      const sprite = this.add.image(p.x, p.y, 'nade').setDepth(p.y + 2);
+      this.grenades.push({
+        x0: p.x, y0: p.y, x1: p.x + dx, y1: p.y + dy,
+        t: 0, dur: 0.75, sprite: sprite
+      });
+    }
+
+    updateGrenades(dt) {
+      for (let i = this.grenades.length - 1; i >= 0; i--) {
+        const g = this.grenades[i];
+        g.t += dt;
+        const k = Math.min(1, g.t / g.dur);
+        const x = g.x0 + (g.x1 - g.x0) * k;
+        const y = g.y0 + (g.y1 - g.y0) * k;
+        g.sprite.setPosition(x, y - Math.sin(k * Math.PI) * 48).setDepth(y + 2);
+        if (k >= 1) {
+          g.sprite.destroy();
+          this.grenades.splice(i, 1);
+          this.explode(g.x1, g.y1);
+        }
+      }
+    }
+
+    explode(x, y) {
+      const sim = this.sim;
+      for (const ped of sim.peds) {
+        if (ped.state !== 'down' && Math.hypot(ped.x - x, ped.y - y) < 150) ped.knockOut();
+      }
+      for (const cop of sim.police) {
+        if (cop.state !== 'down' && Math.hypot(cop.x - x, cop.y - y) < 150) cop.knockDown(16);
+      }
+      sim.commitCrime(x, y, { noise: 520 });
+      sim.reinforce(x, y, 2);
+
+      const ring = this.add.graphics().setDepth(4300);
+      ring.lineStyle(6, 0xffd9a0, 0.9);
+      ring.strokeCircle(x, y, 24);
+      this.tweens.add({ targets: ring, alpha: 0, duration: 620, onComplete: function () { ring.destroy(); } });
+      this.tweens.add({ targets: ring, scaleX: 5.5, scaleY: 5.5, duration: 620 });
+
+      const flash = this.add.graphics().setDepth(4301);
+      flash.fillStyle(0xffc27a, 0.95);
+      flash.fillCircle(x, y, 62);
+      this.tweens.add({ targets: flash, alpha: 0, duration: 300, onComplete: function () { flash.destroy(); } });
+
+      const scorch = this.add.graphics().setDepth(2);
+      scorch.fillStyle(0x090909, 0.55);
+      scorch.fillCircle(x, y, 46);
+      scorch.fillStyle(0x191410, 0.5);
+      scorch.fillCircle(x, y, 26);
+
+      this.cameras.main.shake(340, 0.014);
+    }
+
+    // ---------- 室内 ----------
+    createRooms() {
+      this.rooms = [];
+      this.roomWalls = [];
+      const RX = CITY.w + 700, RY = 380;
+      for (let i = 0; i < ROOM_STYLES.length; i++) {
+        const col = i % 2, row = (i / 2) | 0;
+        this.rooms.push(this.buildRoom(i, RX + col * 1400, RY + row * 1000, 1200, 800));
+      }
+      this.physics.add.collider(this.player, this.roomWalls);
+    }
+
+    buildRoom(idx, x, y, w, h) {
+      const st = ROOM_STYLES[idx];
+      const g = this.add.graphics().setDepth(-60);
+      g.fillStyle(st.floor, 1).fillRect(x, y, w, h);
+      g.lineStyle(1, 0x000000, 0.10);
+      for (let i = 1; i < 10; i++) {
+        g.beginPath();
+        g.moveTo(x, y + (h / 10) * i);
+        g.lineTo(x + w, y + (h / 10) * i);
+        g.strokePath();
+      }
+      const t = 26;
+      g.fillStyle(st.wall, 1);
+      g.fillRect(x, y, w, t);
+      g.fillRect(x, y + h - t, w, t);
+      g.fillRect(x, y, t, h);
+      g.fillRect(x + w - t, y, t, h);
+      g.lineStyle(2, 0xffffff, 0.05);
+      g.strokeRect(x + t, y + t, w - t * 2, h - t * 2);
+      // 地毯
+      g.fillStyle(0x000000, 0.16).fillRect(x + 340, y + 220, 520, 380);
+      g.fillStyle(st.rug || 0x3a3038, 0.55).fillRect(x + 352, y + 232, 496, 356);
+      g.strokeStyle = 'rgba(255,255,255,0.07)';
+      g.lineWidth = 2;
+      g.strokeRect(x + 352, y + 232, 496, 356);
+      // 出口地垫
+      g.fillStyle(0xffcf8a, 0.16);
+      g.fillRect(x + w / 2 - 70, y + h - t - 46, 140, 46);
+
+      for (const f of st.furniture) {
+        const fg = this.add.graphics().setDepth(y + f.y + f.h);
+        fg.fillStyle(0x000000, 0.28).fillRect(x + f.x + 5, y + f.y + 7, f.w, f.h);
+        fg.fillStyle(f.c, 1).fillRect(x + f.x, y + f.y, f.w, f.h);
+        fg.fillStyle(0xffffff, 0.05).fillRect(x + f.x, y + f.y, f.w, 6);
+        fg.lineStyle(2, 0x000000, 0.25).strokeRect(x + f.x, y + f.y, f.w, f.h);
+        const body = this.add.rectangle(x + f.x + f.w / 2, y + f.y + f.h / 2, f.w, f.h, 0, 0).setVisible(false);
+        this.physics.add.existing(body, true);
+        this.roomWalls.push(body);
+      }
+
+      this.add.image(x + w / 2, y + h / 2, 'lampGlow')
+        .setDepth(-50).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35).setScale(6);
+      for (const p of [[x + 300, y + 260], [x + 900, y + 600]]) {
+        this.add.image(p[0], p[1], 'lampGlow')
+          .setDepth(-49).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.22).setScale(2.6);
+      }
+
+      for (const r of [
+        [x + w / 2, y + t / 2, w, t],
+        [x + w / 2, y + h - t / 2, w, t],
+        [x + t / 2, y + h / 2, t, h],
+        [x + w - t / 2, y + h / 2, t, h]
+      ]) {
+        const body = this.add.rectangle(r[0], r[1], r[2], r[3], 0, 0).setVisible(false);
+        this.physics.add.existing(body, true);
+        this.roomWalls.push(body);
+      }
+
+      return { idx: idx, x: x, y: y, w: w, h: h, name: st.name };
+    }
+
+    nearestDoor() {
+      const p = this.player;
+      let best = null, bd = 66;
+      for (const b of this.city.doors) {
+        const d = Math.hypot(b.door.x - p.x, b.door.y + 12 - p.y);
+        if (d < bd) { bd = d; best = b; }
+      }
+      return best;
+    }
+
+    enterRoom(b, instant) {
+      if (this.transitioning) return;
+      const room = this.rooms[b.roomIdx % this.rooms.length];
+      if (!room) return;
+      const cam = this.cameras.main;
+      this.prevZoom = cam.zoom;
+      if (this.hackMode) this.toggleHack();
+
+      const apply = () => {
+        this.inside = { door: b, room: room };
+        this.player.body.setCollideWorldBounds(false);
+        this.player.body.reset(room.x + room.w / 2, room.y + room.h - 120);
+        cam.setBounds(room.x - 20, room.y - 20, room.w + 40, room.h + 40);
+        cam.setZoom(1.4);
+        this.transitioning = false;
+        this.toast('进入 ' + room.name + ' · 警察看不到你');
+      };
+
+      if (instant) {
+        cam.resetFX();
+        apply();
+        return;
+      }
+      this.transitioning = true;
+      cam.fadeOut(150, 0, 0, 0);
+      cam.once('camerafadeoutcomplete', () => {
+        apply();
+        cam.fadeIn(240, 0, 0, 0);
+      });
+    }
+
+    exitRoom(instant) {
+      if (this.transitioning || !this.inside) return;
+      const b = this.inside.door;
+      const cam = this.cameras.main;
+
+      const apply = () => {
+        this.inside = null;
+        this.player.body.setCollideWorldBounds(true);
+        this.player.body.reset(b.door.x, b.door.y + 32);
+        cam.setBounds(0, 0, CITY.w, CITY.h);
+        cam.setZoom(this.prevZoom || 1.15);
+        this.transitioning = false;
+      };
+
+      if (instant) {
+        cam.resetFX();
+        apply();
+        return;
+      }
+      this.transitioning = true;
+      cam.fadeOut(150, 0, 0, 0);
+      cam.once('camerafadeoutcomplete', () => {
+        apply();
+        cam.fadeIn(240, 0, 0, 0);
+      });
+    }
+
+    updatePrompt() {
+      const el = document.getElementById('prompt');
+      if (!el) return;
+      let text = '';
+      if (this.inside) text = '室内 · 按 <b>E</b> 离开';
+      else {
+        const b = this.nearestDoor();
+        if (b) text = '按 <b>E</b> 进入建筑';
+      }
+      if (text !== this._promptText) {
+        this._promptText = text;
+        el.innerHTML = text;
+        el.classList.toggle('on', !!text);
+      }
+    }
+
     slashFx() {
       const p = this.player;
       const g = this.add.graphics().setDepth(p.y + 2);
@@ -2691,11 +3199,29 @@
       const k = this.keys;
       this.meleeCd = Math.max(0, this.meleeCd - dt);
       this.hackCd = Math.max(0, this.hackCd - dt);
+      this.weaponCd = Math.max(0, this.weaponCd - dt);
+
+      if (Phaser.Input.Keyboard.JustDown(k.ONE)) this.setWeapon(1);
+      if (Phaser.Input.Keyboard.JustDown(k.TWO)) this.setWeapon(2);
+      if (Phaser.Input.Keyboard.JustDown(k.THREE)) this.setWeapon(3);
+      if (Phaser.Input.Keyboard.JustDown(k.FOUR)) this.setWeapon(4);
+
+      if (Phaser.Input.Keyboard.JustDown(k.E)) {
+        if (this.inside) this.exitRoom();
+        else {
+          const door = this.nearestDoor();
+          if (door) this.enterRoom(door);
+        }
+      }
       if (Phaser.Input.Keyboard.JustDown(k.R)) {
-        p.body.reset(SPAWN.x, SPAWN.y);
+        if (this.inside) this.exitRoom();
+        else p.body.reset(SPAWN.x, SPAWN.y);
       }
       if (Phaser.Input.Keyboard.JustDown(k.F)) this.toggleInfo();
-      if (Phaser.Input.Keyboard.JustDown(k.SPACE)) this.toggleHack();
+      if (Phaser.Input.Keyboard.JustDown(k.SPACE)) {
+        if (this.inside) this.exitRoom();
+        else this.toggleHack();
+      }
       if (!this.freezeSim) {
         if (this.debugCrimeAt >= 0 && this.sim.now >= this.debugCrimeAt) {
           this.debugCrimeAt = -1;
@@ -2735,6 +3261,8 @@
 
       for (let i = 0; i < this.warp; i++) this.sim.update(1 / 60);
       if (!this.freezeSim) this.sim.update(dt);
+      this.updateGrenades(dt);
+      this.updatePrompt();
       if (this.hackMode) this.updateHack();
       this.fadeBuildings(dt);
       this.updateHud(dt);
