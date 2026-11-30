@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SIGNAL · 武器 · 室内 · 大世界</title>
+<title>SIGNAL · 驾驶 · 武器 · 室内</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -150,6 +150,23 @@
   .prompt.on { opacity: 1; }
   .prompt b { color: #f2b04a; font-weight: 700; }
 
+  #minimap {
+    position: absolute; left: 20px; top: 132px; width: 190px; height: 190px;
+    border-radius: 12px; border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(8,10,14,0.72);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+  }
+
+  .speedo {
+    position: absolute; right: 20px; bottom: 78px;
+    padding: 6px 12px; border-radius: 10px;
+    background: rgba(10,12,17,0.7); border: 1px solid rgba(255,255,255,0.10);
+    font: 600 15px/1 ui-monospace, Consolas, monospace; color: #ffd9a8;
+    opacity: 0; transition: opacity .15s ease;
+  }
+  .speedo.on { opacity: 1; }
+  .speedo span { font-size: 9px; letter-spacing: .12em; color: rgba(233,230,223,0.45); margin-left: 5px; }
+
   #boot {
     position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
     background: #07080b; color: #f2b04a;
@@ -181,7 +198,7 @@
 
 <div id="hud">
   <div class="panel brand">
-    <div class="kicker"><span class="dot"></span>STEP 04-05 / 07 · 武器 · 室内 · 扩充地图</div>
+    <div class="kicker"><span class="dot"></span>STEP 04-05 / 07 · 驾驶 · 武器 · 室内</div>
     <h1>SIGNAL<em>信息通缉</em></h1>
     <p>目击 → 证据 → 出警 → 搜索 → 清除</p>
   </div>
@@ -193,6 +210,9 @@
   </div>
 
   <div class="panel feed" id="feed"></div>
+
+  <canvas id="minimap" width="190" height="190"></canvas>
+  <div class="speedo" id="speedo">0<span>KM/H</span></div>
 
   <div class="panel debug">
     <div class="row"><span>FPS</span><b id="fps">--</b></div>
@@ -666,6 +686,9 @@
     { jacket: '#6f5a8c', jacketDark: '#55466b', skin: '#c9926c' },
     { jacket: '#5f7a5a', jacketDark: '#4a6046' }
   ];
+
+  const PED_NAMES = ['陈默', '林栀', '周远', '许清', 'Tony W.', 'Vera', '马可', '阿岚', '苏禾', 'Kai', '老赵', 'Mia'];
+  const PED_JOBS = ['外卖骑手', '护士', '程序员', '街头艺人', '店主', '会计', '网约车司机', '保安', '学生', '厨师', '经纪人', '维修工'];
 
   function makeSignalTextures(scene) {
     for (const st of ['r', 'g']) {
@@ -1790,6 +1813,7 @@
     commitCrime(x, y, opts) {
       opts = opts || {};
       const noise = opts.noise || 0;
+      const fast = !!opts.fast;   // 高速移动：摄像头拍不清、声源难定位
       this.pulse(x, y, 0xffffff);
       let seen = 0;
       let camDone = false;
@@ -1797,12 +1821,14 @@
       let copDone = false;
 
       // 同一现场最多留下 1 条摄像头记录 / 2 个报警 / 1 条警察记录
-      for (const cam of this.cameras) {
-        if (camDone) break;
-        if (this.camSees(cam, x, y)) {
-          this.addEvidence({ x: x, y: y, source: 'camera', delay: 0.8, by: cam });
-          camDone = true;
-          seen++;
+      if (!fast) {
+        for (const cam of this.cameras) {
+          if (camDone) break;
+          if (this.camSees(cam, x, y)) {
+            this.addEvidence({ x: x, y: y, source: 'camera', delay: 0.8, by: cam });
+            camDone = true;
+            seen++;
+          }
         }
       }
       for (const ped of this.peds) {
@@ -1810,7 +1836,7 @@
         if (ped.state === 'down') continue;
         const d = Math.hypot(ped.x - x, ped.y - y);
         const saw = d <= TUNE.pedSight && this.nav.losClear(ped.x, ped.y, x, y);
-        const heard = noise > 0 && d <= noise;
+        const heard = noise > 0 && d <= noise * (fast ? 0.6 : 1);
         if (saw || heard) {
           ped.witness(x, y);
           pedCalls++;
@@ -1822,7 +1848,7 @@
         if (cop.state === 'down') continue;
         const d = Math.hypot(cop.x - x, cop.y - y);
         // 看见，或者听见动静（隔墙也能听见）
-        if (this.copSees(cop, x, y) || (noise > 0 && d <= noise * 1.15)) {
+        if (this.copSees(cop, x, y) || (noise > 0 && d <= noise * (fast ? 0.6 : 1.15))) {
           this.addEvidence({ x: x, y: y, source: 'police', delay: 0 });
           copDone = true;
           seen++;
@@ -2083,6 +2109,8 @@
       this.sim = sim;
       this.scene = sim.scene;
       this.variant = variant;
+      this.name = PED_NAMES[Math.floor(sim.rng() * PED_NAMES.length)];
+      this.job = PED_JOBS[Math.floor(sim.rng() * PED_JOBS.length)];
       const inset = 15;
       this.corners = [
         { x: block.x + inset, y: block.y + inset },
@@ -2418,6 +2446,7 @@
       this.makeTextures();
       drawGround(this);
       this.spawnBuildings();
+      this.carBodies = this.physics.add.staticGroup();
       this.spawnProps();
       this.spawnPlayer();
       this.setupCamera();
@@ -2434,11 +2463,16 @@
       this.inside = null;
       this.transitioning = false;
       this.prevZoom = 1.15;
+      this.vehicle = null;
+      this.drivingCar = null;
+      this.vehicleSpeed = 0;
+      this.vehicleAngle = 0;
       this.weaponEls = {};
       document.querySelectorAll('.wslot').forEach((el) => {
         this.weaponEls[el.dataset.w] = el;
       });
       this.createRooms();
+      this.initMinimap();
 
       this.hackDark = this.add.rectangle(0, 0, 10, 10, 0x04070d, 0.62)
         .setOrigin(0).setDepth(8000).setVisible(false);
@@ -2476,6 +2510,17 @@
         this.player.body.reset(b.door.x, b.door.y + 30);
         this.enterRoom(b, true);
       }
+      if (qs.has('drive') && this.city.cars.length) {
+        let car = this.city.cars[0], bd = Infinity;
+        for (const c of this.city.cars) {
+          const d = Math.hypot(c.x - CITY.margin - 3 * CITY.pitch, c.y - CITY.margin - 3 * CITY.pitch);
+          if (d < bd) { bd = d; car = c; }
+        }
+        this.player.body.reset(car.x + 50, car.y);
+        this.enterCar(car);
+        this.vehicleSpeed = 120;
+        this.cameras.main.centerOn(car.x, car.y);
+      }
 
       // 调试：?assault=1 直接对着最近的警察出拳，验证袭警链路
       if (qs.has('assault') && this.sim.police.length) {
@@ -2495,6 +2540,8 @@
             ' ev=' + s.evidence.length + ' wanted=' + s.wantedCount() +
             ' ped0=' + (s.peds[0] ? s.peds[0].x.toFixed(0) + ',' + s.peds[0].y.toFixed(0) + ' ' + s.peds[0].state : 'none') +
             ' cop=' + s.police.map(o => o.state + '@' + o.x.toFixed(0) + ',' + o.y.toFixed(0)).join(' ') +
+            '\nveh=' + (this.vehicle ? this.vehicle.x.toFixed(0) + ',' + this.vehicle.y.toFixed(0) + ' vis=' + this.vehicle.visible + ' a=' + this.vehicle.alpha : 'none') +
+            ' cam=' + Math.round(this.cameras.main.scrollX) + ',' + Math.round(this.cameras.main.scrollY) +
             '\nERR=' + (window.__lastError || 'none'));
         }, 4000);
       }
@@ -2569,14 +2616,15 @@
 
       for (const car of this.city.cars) {
         const vertical = Math.abs(car.a) === 90;
-        this.add.image(car.x + 4, car.y + 9, 'shadow')
+        car.shadow = this.add.image(car.x + 4, car.y + 9, 'shadow')
           .setScale(vertical ? 0.45 : 0.95, vertical ? 0.95 : 0.42)
           .setAlpha(0.45).setDepth(car.y - 1);
-        this.add.image(car.x, car.y, 'car' + car.v).setAngle(car.a).setDepth(car.y);
+        car.img = this.add.image(car.x, car.y, 'car' + car.v).setAngle(car.a).setDepth(car.y);
 
         const body = this.add.rectangle(car.x, car.y, vertical ? 34 : 78, vertical ? 78 : 34, 0x000000, 0).setVisible(false);
         this.physics.add.existing(body, true);
-        this.solids.push(body);
+        this.carBodies.add(body);
+        car.body = body;
       }
 
       for (const l of this.city.lamps) {
@@ -2617,6 +2665,7 @@
 
       this.physics.world.setBounds(0, 0, CITY.w, CITY.h);
       this.physics.add.collider(p, this.solids);
+      this.physics.add.collider(p, this.carBodies);
     }
 
     setupCamera() {
@@ -2699,7 +2748,7 @@
     }
 
     tryHack() {
-      if (this.hackCd > 0) return;
+      if (this.hackCd > 0 || this.vehicle) return;
       const h = this.hackHover;
       if (!h) return;
       this.hackCd = TUNE.hackCooldown;
@@ -2722,8 +2771,8 @@
     hackLabelFor(h) {
       if (h.kind === 'cam') return '摄像头 · 入侵离线（清空它的记录）';
       if (h.kind === 'signal') return '交通灯 · 制造混乱（投送假警情）';
-      if (h.obj.state === 'call') return '路人 · 打断报警';
-      return '路人 · 植入假情报';
+      const p = h.obj;
+      return p.name + ' · ' + p.job + ' · ' + (p.state === 'call' ? '打断报警' : '植入假情报');
     }
 
     toggleHack() {
@@ -2822,7 +2871,7 @@
     }
 
     useWeapon() {
-      if (this.weaponCd > 0 || this.inside) return;
+      if (this.weaponCd > 0 || this.inside || this.vehicle) return;
       if (this.weapon === 1) { this.tryMelee(); return; }
       if (this.weapon === 2) { this.shoot(false); return; }
       if (this.weapon === 3) { this.shoot(true); return; }
@@ -3103,16 +3152,214 @@
       const el = document.getElementById('prompt');
       if (!el) return;
       let text = '';
-      if (this.inside) text = '室内 · 按 <b>E</b> 离开';
+      if (this.vehicle) text = '驾驶中 · 按 <b>E</b> 下车';
+      else if (this.inside) text = '室内 · 按 <b>E</b> 离开';
       else {
         const b = this.nearestDoor();
+        const c = this.nearestCar();
         if (b) text = '按 <b>E</b> 进入建筑';
+        else if (c) text = '按 <b>E</b> 上车';
       }
       if (text !== this._promptText) {
         this._promptText = text;
         el.innerHTML = text;
         el.classList.toggle('on', !!text);
       }
+    }
+
+    // ---------- 驾驶 ----------
+    nearestCar() {
+      if (this.vehicle) return null;
+      const p = this.player;
+      let best = null, bd = 86;
+      for (const car of this.city.cars) {
+        if (car.body === null) continue;
+        const d = Math.hypot(car.x - p.x, car.y - p.y);
+        if (d < bd) { bd = d; best = car; }
+      }
+      return best;
+    }
+
+    enterCar(car) {
+      if (this.transitioning || this.inside || this.vehicle) return;
+      this.drivingCar = car;
+      car.img.setVisible(false);
+      car.shadow.setVisible(false);
+      if (car.body) {
+        this.carBodies.remove(car.body, true, true);
+        car.body = null;
+      }
+
+      this.vehicleAngle = Phaser.Math.DegToRad(car.a || 0);
+      this.vehicleSpeed = 0;
+      const v = this.physics.add.image(car.x, car.y, 'car' + car.v).setAngle(car.a).setDepth(car.y);
+      v.setCircle(20, 22, 0);
+      this.vehicle = v;
+      this.vehColliders = [
+        this.physics.add.collider(v, this.solids, () => { this.vehicleSpeed *= 0.22; }),
+        this.physics.add.collider(v, this.carBodies, () => { this.vehicleSpeed *= 0.22; })
+      ];
+
+      const p = this.player;
+      p.setVisible(false);
+      p.body.enable = false;
+      this.playerShadow.setVisible(false);
+      this.prevZoom = this.cameras.main.zoom;
+      this.cameras.main.startFollow(v, true, 0.12, 0.12);
+      this.cameras.main.setZoom(0.95);
+      this.toast('已上车 · W/S 油门刹车 · A/D 转向 · E 下车');
+      this.updatePrompt();
+    }
+
+    exitCar() {
+      const car = this.drivingCar;
+      const v = this.vehicle;
+      if (!car || !v) return;
+      const x = v.x, y = v.y, ang = v.rotation;
+      this.vehicleSpeed = 0;
+      if (this.vehColliders) {
+        for (const c of this.vehColliders) c.destroy();
+        this.vehColliders = null;
+      }
+      v.destroy();
+      this.vehicle = null;
+      this.drivingCar = null;
+
+      car.x = x;
+      car.y = y;
+      car.a = Math.round(Phaser.Math.RadToDeg(ang) / 90) * 90;
+      car.img.setPosition(x, y).setAngle(car.a).setVisible(true);
+      car.shadow.setPosition(x + 4, y + 9).setVisible(true);
+      const vertical = Math.abs(car.a) === 90;
+      const body = this.add.rectangle(x, y, vertical ? 34 : 78, vertical ? 78 : 34, 0, 0).setVisible(false);
+      this.physics.add.existing(body, true);
+      this.carBodies.add(body);
+      car.body = body;
+
+      const p = this.player;
+      p.setVisible(true);
+      p.body.enable = true;
+      this.playerShadow.setVisible(true);
+      const side = ang + Math.PI / 2;
+      let ex = x + Math.cos(side) * 46, ey = y + Math.sin(side) * 46;
+      if (this.sim.nav.blockedAt(ex, ey)) {
+        ex = x - Math.cos(side) * 46;
+        ey = y - Math.sin(side) * 46;
+      }
+      p.body.reset(ex, ey);
+      this.cameras.main.startFollow(p, true, 0.14, 0.14);
+      this.cameras.main.setZoom(this.prevZoom || 1.15);
+      const el = document.getElementById('speedo');
+      if (el) el.classList.remove('on');
+      this.updatePrompt();
+    }
+
+    updateDriving(dt) {
+      const k = this.keys;
+      const v = this.vehicle;
+      const thr = (k.W.isDown || k.up.isDown) ? 1 : ((k.S.isDown || k.down.isDown) ? -1 : 0);
+      const steer = (k.A.isDown || k.left.isDown ? -1 : 0) + (k.D.isDown || k.right.isDown ? 1 : 0);
+
+      if (thr > 0) this.vehicleSpeed += 380 * dt;
+      else if (thr < 0) this.vehicleSpeed -= 420 * dt;
+      else this.vehicleSpeed *= Math.max(0, 1 - 1.35 * dt);
+      this.vehicleSpeed = Phaser.Math.Clamp(this.vehicleSpeed, -150, 430);
+
+      if (Math.abs(this.vehicleSpeed) > 8) {
+        this.vehicleAngle += steer * 2.5 * dt * Math.sign(this.vehicleSpeed) *
+          Math.min(1, Math.abs(this.vehicleSpeed) / 150);
+      }
+      v.setVelocity(Math.cos(this.vehicleAngle) * this.vehicleSpeed, Math.sin(this.vehicleAngle) * this.vehicleSpeed);
+      v.setRotation(this.vehicleAngle);
+      v.setDepth(v.y);
+      this.player.setPosition(v.x, v.y);
+      this.playerShadow.setPosition(v.x, v.y).setDepth(v.y - 1);
+
+      const speed = Math.abs(this.vehicleSpeed);
+      if (speed > 70) {
+        for (const ped of this.sim.peds) {
+          if (ped.state === 'down') continue;
+          if (Math.hypot(ped.x - v.x, ped.y - v.y) < 48) {
+            ped.knockOut();
+            this.sim.commitCrime(ped.x, ped.y, { noise: 320, fast: speed > 260 });
+            this.cameras.main.shake(110, 0.005);
+          }
+        }
+        for (const cop of this.sim.police) {
+          if (cop.state === 'down') continue;
+          if (Math.hypot(cop.x - v.x, cop.y - v.y) < 48) {
+            cop.knockDown(14);
+            this.sim.commitCrime(cop.x, cop.y, { noise: 380, fast: speed > 260 });
+            this.cameras.main.shake(150, 0.007);
+          }
+        }
+      }
+
+      const el = document.getElementById('speedo');
+      if (el) {
+        el.classList.add('on');
+        el.innerHTML = Math.round(speed * 0.72) + '<span>KM/H</span>';
+      }
+    }
+
+    // ---------- 小地图 ----------
+    initMinimap() {
+      this.mini = document.getElementById('minimap');
+      if (!this.mini) return;
+      this.miniCtx = this.mini.getContext('2d');
+      this.miniScale = this.mini.width / CITY.w;
+      const st = document.createElement('canvas');
+      st.width = this.mini.width;
+      st.height = this.mini.height;
+      const c = st.getContext('2d');
+      c.fillStyle = '#12161c';
+      c.fillRect(0, 0, st.width, st.height);
+      for (const b of this.city.blocks) {
+        c.fillStyle = b.kind === 'park' ? '#1d3a2a' : (b.kind === 'lot' ? '#242a33' : '#262c36');
+        c.fillRect(b.x * this.miniScale, b.y * this.miniScale, b.w * this.miniScale, b.h * this.miniScale);
+      }
+      for (const b of this.city.buildings) {
+        c.fillStyle = '#3a4250';
+        c.fillRect(b.x * this.miniScale, b.y * this.miniScale, b.w * this.miniScale, b.d * this.miniScale);
+      }
+      this.miniStatic = st;
+      this.miniT = 1;
+      this.drawMinimap(0);
+    }
+
+    drawMinimap(dt) {
+      if (!this.miniCtx) return;
+      this.miniT += dt;
+      if (this.miniT < 0.1) return;
+      this.miniT = 0;
+      const c = this.miniCtx, s = this.miniScale;
+      const W = this.mini.width;
+      c.clearRect(0, 0, W, W);
+      c.drawImage(this.miniStatic, 0, 0);
+      for (const e of this.sim.evidence) {
+        if (e.cleared) continue;
+        c.fillStyle = e.fake ? '#ff6ad5' : SRC_HEX[e.source];
+        c.beginPath();
+        c.arc(e.x * s, e.y * s, 3, 0, Math.PI * 2);
+        c.fill();
+      }
+      for (const o of this.sim.police) {
+        c.fillStyle = o.state === 'down' ? '#6b7280' : (o.state === 'search' ? '#ffd35c' : '#5aa9ff');
+        c.beginPath();
+        c.arc(o.x * s, o.y * s, 2.6, 0, Math.PI * 2);
+        c.fill();
+      }
+      const px = this.vehicle ? this.vehicle.x : this.player.x;
+      const py = this.vehicle ? this.vehicle.y : this.player.y;
+      c.fillStyle = '#ff7a4a';
+      c.beginPath();
+      c.arc(px * s, py * s, 3.6, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.55)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(px * s, py * s, 6.5, 0, Math.PI * 2);
+      c.stroke();
     }
 
     slashFx() {
@@ -3207,19 +3454,29 @@
       if (Phaser.Input.Keyboard.JustDown(k.FOUR)) this.setWeapon(4);
 
       if (Phaser.Input.Keyboard.JustDown(k.E)) {
-        if (this.inside) this.exitRoom();
+        if (this.vehicle) this.exitCar();
+        else if (this.inside) this.exitRoom();
         else {
           const door = this.nearestDoor();
-          if (door) this.enterRoom(door);
+          const car = this.nearestCar();
+          if (car && (!door || Math.hypot(car.x - p.x, car.y - p.y) < Math.hypot(door.door.x - p.x, door.door.y - p.y))) {
+            this.enterCar(car);
+          } else if (door) {
+            this.enterRoom(door);
+          } else if (car) {
+            this.enterCar(car);
+          }
         }
       }
       if (Phaser.Input.Keyboard.JustDown(k.R)) {
-        if (this.inside) this.exitRoom();
+        if (this.vehicle) this.exitCar();
+        else if (this.inside) this.exitRoom();
         else p.body.reset(SPAWN.x, SPAWN.y);
       }
       if (Phaser.Input.Keyboard.JustDown(k.F)) this.toggleInfo();
       if (Phaser.Input.Keyboard.JustDown(k.SPACE)) {
-        if (this.inside) this.exitRoom();
+        if (this.vehicle) { /* 驾驶中不进入黑客视觉 */ }
+        else if (this.inside) this.exitRoom();
         else this.toggleHack();
       }
       if (!this.freezeSim) {
@@ -3230,10 +3487,14 @@
       }
 
       let ix = 0, iy = 0;
-      if (k.left.isDown || k.A.isDown) ix -= 1;
-      if (k.right.isDown || k.D.isDown) ix += 1;
-      if (k.up.isDown || k.W.isDown) iy -= 1;
-      if (k.down.isDown || k.S.isDown) iy += 1;
+      if (this.vehicle) {
+        this.updateDriving(dt);
+      } else {
+        if (k.left.isDown || k.A.isDown) ix -= 1;
+        if (k.right.isDown || k.D.isDown) ix += 1;
+        if (k.up.isDown || k.W.isDown) iy -= 1;
+        if (k.down.isDown || k.S.isDown) iy += 1;
+      }
 
       const len = Math.hypot(ix, iy);
       const sprint = k.SHIFT.isDown;
@@ -3263,6 +3524,7 @@
       if (!this.freezeSim) this.sim.update(dt);
       this.updateGrenades(dt);
       this.updatePrompt();
+      this.drawMinimap(dt);
       if (this.hackMode) this.updateHack();
       this.fadeBuildings(dt);
       this.updateHud(dt);
